@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RTA Simulator</title>
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#060b18;--bg2:#0b1226;--surface:rgba(15,23,52,.72);
+  --glass:rgba(15,23,52,.55);--glass-border:rgba(56,189,248,.15);
+  --card:rgba(15,23,52,.8);--card-hover:rgba(20,30,60,.85);
+  --border:rgba(56,189,248,.12);--border-hi:rgba(56,189,248,.3);
+  --text:#e2e8f0;--text-dim:#94a3b8;--text-bright:#f1f5f9;
+  --teal:#06b6d4;--teal-light:#22d3ee;--teal-dark:#0891b2;
+  --cyan-glow:0 0 20px rgba(6,182,212,.25);
+  --green:#10b981;--green-bg:rgba(16,185,129,.12);
+  --red:#ef4444;--red-bg:rgba(239,68,68,.12);
+  --amber:#f59e0b;--amber-bg:rgba(245,158,11,.12);
+  --pink:#ec4899;--purple:#a855f7;
+}
+html{font-family:'Space Grotesk','Segoe UI',system-ui,sans-serif;font-size:15px;color:var(--text);background:var(--bg);line-height:1.6}
+body{min-height:100vh;background:linear-gradient(140deg,#060b18 0%,#0b1226 30%,#0d1a3a 60%,#0a0f24 100%);overflow-x:hidden}
+body::before{content:'';position:fixed;top:-40%;right:-20%;width:800px;height:800px;background:radial-gradient(circle,rgba(6,182,212,.06) 0%,transparent 70%);pointer-events:none;z-index:0}
+body::after{content:'';position:fixed;bottom:-30%;left:-15%;width:700px;height:700px;background:radial-gradient(circle,rgba(168,85,247,.04) 0%,transparent 70%);pointer-events:none;z-index:0}
+a{color:var(--teal-light);text-decoration:none;font-weight:500}
+a:hover{text-decoration:underline}
+::selection{background:rgba(6,182,212,.3);color:#fff}
+
+/* ---- Top Nav Bar ---- */
+.topnav{position:sticky;top:0;z-index:90;background:rgba(6,11,24,.82);backdrop-filter:blur(24px) saturate(1.4);border-bottom:1px solid var(--border);padding:0 24px;display:flex;align-items:center;height:56px;gap:8px}
+.topnav-brand{font-weight:700;font-size:1.05rem;color:var(--teal-light);letter-spacing:-.02em;margin-right:20px;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.topnav-brand .dot{width:8px;height:8px;border-radius:50%;background:var(--teal);box-shadow:0 0 8px var(--teal)}
+.topnav-tabs{display:flex;gap:2px;flex:1;overflow-x:auto}
+.topnav-tab{border:none;background:transparent;color:var(--text-dim);font-family:inherit;font-size:.88rem;font-weight:500;padding:8px 14px;border-radius:8px;cursor:pointer;white-space:nowrap;transition:all .15s}
+.topnav-tab:hover{color:var(--text);background:rgba(56,189,248,.06)}
+.topnav-tab.on{color:var(--teal-light);background:rgba(6,182,212,.12)}
+.topnav-right{display:flex;align-items:center;gap:10px;margin-left:auto;white-space:nowrap}
+.dataset-badge{font-size:.78rem;padding:4px 10px;border-radius:20px;background:rgba(6,182,212,.1);border:1px solid rgba(6,182,212,.2);color:var(--teal-light);font-weight:500}
+
+/* ---- Control Drawer ---- */
+.drawer-wrap{width:100%;max-width:1352px;margin:0 auto}
+.drawer-box{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;backdrop-filter:blur(12px)}
+.drawer-toggle{width:100%;background:transparent;border:none;padding:12px 20px;cursor:pointer;color:var(--teal-light);font-family:inherit;font-size:.88rem;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .15s}
+.drawer-toggle:hover{background:rgba(6,182,212,.04)}
+.drawer-toggle .arrow{transition:transform .25s;display:inline-block}
+.drawer-toggle.open .arrow{transform:rotate(180deg)}
+.drawer-body{max-height:0;overflow:hidden;transition:max-height .35s ease,padding .35s ease;border-top:1px solid transparent}
+.drawer-body.open{max-height:400px;padding:14px 20px 20px;border-top-color:var(--border)}
+.drawer-grid{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr)) auto;gap:14px;align-items:end}
+.field-group label{display:block;font-size:.78rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text-dim);margin-bottom:5px}
+.field-group input,.field-group select{width:100%;padding:9px 12px;background:rgba(15,23,52,.9);border:1px solid var(--border);border-radius:10px;color:var(--text-bright);font-family:inherit;font-size:.92rem;transition:border-color .15s,box-shadow .15s}
+.field-group input:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px rgba(6,182,212,.12)}
+.btn-run{padding:9px 24px;border:none;border-radius:10px;background:linear-gradient(135deg,var(--teal-dark),var(--teal));color:#fff;font-family:inherit;font-weight:600;font-size:.92rem;cursor:pointer;box-shadow:var(--cyan-glow);transition:transform .1s,opacity .15s}
+.btn-run:hover{opacity:.9;transform:translateY(-1px)}
+.btn-run:active{transform:translateY(0)}
+.drawer-actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn-sm{padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:rgba(15,23,52,.8);color:var(--text-dim);font-family:inherit;font-size:.82rem;font-weight:500;cursor:pointer;transition:all .15s}
+.btn-sm:hover{border-color:var(--teal);color:var(--teal-light);background:rgba(6,182,212,.06)}
+.btn-load{border-color:rgba(6,182,212,.35);color:var(--teal-light);background:rgba(6,182,212,.08);font-weight:600}
+.btn-load:hover{background:rgba(6,182,212,.16);border-color:var(--teal)}
+.btn-load-danger{border-color:rgba(239,68,68,.3);color:#fca5a5;background:rgba(239,68,68,.08)}
+.btn-load-danger:hover{background:rgba(239,68,68,.16);border-color:var(--red)}
+.btn-load.active{box-shadow:0 0 0 2px rgba(6,182,212,.4);border-color:var(--teal)}
+.btn-load-danger.active{box-shadow:0 0 0 2px rgba(239,68,68,.35);border-color:var(--red)}
+.btn-dl{padding:9px 18px;border:none;border-radius:10px;color:#fff;font-family:inherit;font-weight:600;font-size:.85rem;cursor:pointer;transition:transform .1s,opacity .15s;white-space:nowrap}
+.btn-dl:hover{opacity:.9;transform:translateY(-1px)}
+.btn-dl:active{transform:translateY(0)}
+.btn-dl-normal{background:linear-gradient(135deg,#7c3aed,#a855f7)}
+.btn-dl-danger{background:linear-gradient(135deg,#dc2626,#ef4444)}
+
+/* ---- Upload row ---- */
+.upload-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.upload-zone{flex:1;min-width:220px;position:relative}
+.upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
+.upload-zone .uz-label{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1.5px dashed var(--border-hi);border-radius:12px;color:var(--text-dim);font-size:.88rem;transition:all .15s}
+.upload-zone:hover .uz-label{border-color:var(--teal);color:var(--teal-light);background:rgba(6,182,212,.04)}
+.upload-zone .uz-icon{font-size:1.3rem}
+
+/* ---- Main Content ---- */
+.main{max-width:1400px;margin:0 auto;padding:20px 24px 60px;position:relative;z-index:1}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px 24px;margin-bottom:16px;backdrop-filter:blur(8px);transition:border-color .2s}
+.panel:hover{border-color:var(--border-hi)}
+.panel-glow{box-shadow:inset 0 1px 0 rgba(56,189,248,.06),0 4px 30px rgba(0,0,0,.25)}
+.panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px}
+.panel-title{font-size:1.1rem;font-weight:700;color:var(--text-bright);letter-spacing:-.02em}
+.panel-subtitle{font-size:.82rem;color:var(--text-dim)}
+
+/* ---- Hero Banner ---- */
+.hero{background:linear-gradient(135deg,rgba(6,182,212,.08) 0%,rgba(168,85,247,.05) 50%,rgba(236,72,153,.05) 100%);border:1px solid var(--border);border-radius:20px;padding:28px 32px;margin-bottom:20px;position:relative;overflow:hidden}
+.hero::before{content:'';position:absolute;top:-60%;right:-10%;width:400px;height:400px;background:radial-gradient(circle,rgba(6,182,212,.1),transparent 70%);pointer-events:none}
+.hero h1{font-size:1.8rem;font-weight:700;letter-spacing:-.03em;background:linear-gradient(95deg,var(--teal-light),var(--pink),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:6px}
+.hero p{color:var(--text-dim);font-size:.95rem;max-width:600px}
+.hero-chips{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:20px;font-size:.78rem;font-weight:500;border:1px solid}
+.chip-teal{color:var(--teal-light);border-color:rgba(6,182,212,.25);background:rgba(6,182,212,.08)}
+.chip-pink{color:var(--pink);border-color:rgba(236,72,153,.25);background:rgba(236,72,153,.08)}
+.chip-purple{color:var(--purple);border-color:rgba(168,85,247,.25);background:rgba(168,85,247,.08)}
+
+/* ---- KPI Grid ---- */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px 18px;position:relative;overflow:hidden;transition:all .2s}
+.kpi:hover{border-color:var(--border-hi);transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:14px 14px 0 0}
+.kpi.kpi-default::before{background:linear-gradient(90deg,var(--teal),var(--teal-light))}
+.kpi.kpi-good::before{background:linear-gradient(90deg,#059669,var(--green))}
+.kpi.kpi-bad::before{background:linear-gradient(90deg,#dc2626,var(--red))}
+.kpi.kpi-warn::before{background:linear-gradient(90deg,#d97706,var(--amber))}
+.kpi-label{font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text-dim);margin-bottom:4px}
+.kpi-val{font-size:1.55rem;font-weight:700;color:var(--text-bright);letter-spacing:-.03em;line-height:1.2}
+.kpi-val.good{color:var(--green)}.kpi-val.bad{color:var(--red)}.kpi-val.warn{color:var(--amber)}
+
+/* ---- Risk Pills ---- */
+.risk-mix{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.risk-pill{display:flex;align-items:center;gap:8px;padding:10px 18px;border-radius:12px;font-weight:600;font-size:.95rem;border:1px solid}
+.risk-pill .rp-dot{width:10px;height:10px;border-radius:50%}
+.rp-low{color:var(--green);border-color:rgba(16,185,129,.25);background:var(--green-bg)}.rp-low .rp-dot{background:var(--green);box-shadow:0 0 8px rgba(16,185,129,.4)}
+.rp-med{color:var(--amber);border-color:rgba(245,158,11,.25);background:var(--amber-bg)}.rp-med .rp-dot{background:var(--amber);box-shadow:0 0 8px rgba(245,158,11,.4)}
+.rp-high{color:var(--red);border-color:rgba(239,68,68,.25);background:var(--red-bg)}.rp-high .rp-dot{background:var(--red);box-shadow:0 0 8px rgba(239,68,68,.4)}
+
+/* ---- Exec Summary ---- */
+.exec-card{background:linear-gradient(135deg,rgba(6,182,212,.06),rgba(168,85,247,.04));border:1px solid var(--border-hi);border-radius:16px;padding:22px 26px;margin-bottom:16px}
+.exec-card h3{font-size:1rem;font-weight:700;color:var(--teal-light);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.exec-card p,.exec-card li{font-size:.95rem;line-height:1.65;color:var(--text)}
+.exec-card strong{color:var(--text-bright)}
+.exec-card ul{margin:6px 0 8px 18px}.exec-card li{margin-bottom:5px}
+
+/* ---- Charts ---- */
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+@media(max-width:900px){.chart-grid{grid-template-columns:1fr}}
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 16px 8px;overflow:hidden}
+.chart-card h4{font-size:.92rem;font-weight:600;color:var(--text-bright);margin-bottom:2px}
+.chart-card .cc-sub{font-size:.78rem;color:var(--text-dim);margin-bottom:8px}
+
+/* ---- Data Table ---- */
+.tbl-wrap{max-height:460px;overflow:auto;border-radius:12px;border:1px solid var(--border)}
+.tbl-wrap::-webkit-scrollbar{width:6px;height:6px}
+.tbl-wrap::-webkit-scrollbar-track{background:rgba(15,23,52,.5)}
+.tbl-wrap::-webkit-scrollbar-thumb{background:var(--border-hi);border-radius:3px}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th{position:sticky;top:0;z-index:2;background:rgba(11,18,38,.95);backdrop-filter:blur(8px);color:var(--text-dim);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;padding:10px 14px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:9px 14px;border-bottom:1px solid rgba(56,189,248,.06);color:var(--text);white-space:nowrap}
+tr:hover td{background:rgba(6,182,212,.04)}
+.td-hi{color:var(--red);font-weight:600}.td-md{color:var(--amber);font-weight:600}.td-lo{color:var(--green);font-weight:600}
+
+/* ---- Export Bar ---- */
+.export-bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+
+/* ---- Analysis ---- */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.stat-box{text-align:center;padding:14px 10px;background:var(--card);border:1px solid var(--border);border-radius:12px}
+.stat-box .sv{font-size:1.3rem;font-weight:700;color:var(--teal-light)}
+.stat-box .sl{font-size:.75rem;color:var(--text-dim);margin-top:2px;text-transform:uppercase;letter-spacing:.04em}
+
+.mini-tbl{margin-bottom:14px}
+.mini-tbl table{font-size:.82rem}
+.mini-tbl th{font-size:.72rem;padding:8px 12px}
+.mini-tbl td{padding:7px 12px}
+
+.insight-bullets{list-style:none;padding:0;margin:0}
+.insight-bullets li{padding:8px 14px;margin-bottom:6px;background:rgba(6,182,212,.04);border-left:3px solid var(--teal);border-radius:0 8px 8px 0;font-size:.9rem;line-height:1.55;color:var(--text)}
+.insight-bullets li strong{color:var(--teal-light)}
+
+/* ---- Tab pages ---- */
+.page{display:none}.page.on{display:block}
+.page h2{font-size:1.25rem;font-weight:700;color:var(--text-bright);margin-bottom:12px;letter-spacing:-.02em}
+.page h3{font-size:1rem;font-weight:600;color:var(--text-bright);margin:18px 0 8px}
+.page p{margin-bottom:10px}
+.guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:14px 0}
+.guide-tile{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px 20px;transition:border-color .15s}
+.guide-tile:hover{border-color:var(--border-hi)}
+.guide-tile h4{font-size:.95rem;font-weight:600;color:var(--teal-light);margin-bottom:6px}
+.guide-tile p{font-size:.88rem;color:var(--text-dim);margin:0}
+.step-row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:16px 0}
+@media(max-width:700px){.step-row{grid-template-columns:1fr}}
+.step{text-align:center;padding:18px;background:var(--card);border:1px solid var(--border);border-radius:14px}
+.step .sn{font-size:1.6rem;font-weight:700;color:var(--teal-light);margin-bottom:4px}
+.step .st{font-weight:600;color:var(--text-bright);margin-bottom:4px}
+.step .sd{font-size:.82rem;color:var(--text-dim)}
+
+details{background:var(--card);border:1px solid var(--border);border-radius:12px;margin-bottom:8px}
+details summary{padding:12px 16px;cursor:pointer;font-weight:600;color:var(--text-bright);font-size:.92rem}
+details summary:hover{color:var(--teal-light)}
+details p{padding:0 16px 14px;color:var(--text-dim);line-height:1.6;font-size:.9rem}
+.mono{font-family:'JetBrains Mono',monospace;font-size:.82rem;color:var(--teal-light);background:rgba(6,182,212,.1);padding:2px 8px;border-radius:5px;border:1px solid rgba(6,182,212,.2)}
+.alert-toast{padding:10px 16px;border-radius:10px;font-size:.88rem;margin:8px 0;border:1px solid}
+.at-ok{color:var(--green);border-color:rgba(16,185,129,.3);background:var(--green-bg)}
+.at-warn{color:var(--amber);border-color:rgba(245,158,11,.3);background:var(--amber-bg)}
+.at-err{color:var(--red);border-color:rgba(239,68,68,.3);background:var(--red-bg)}
+
+@media(max-width:768px){
+  .topnav{padding:0 12px}.main{padding:14px 12px 40px}.hero{padding:20px}
+  .chart-grid,.step-row{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- TOP NAV -->
+<nav class="topnav">
+  <div class="topnav-brand"><span class="dot"></span> WFM SLA Lab</div>
+  <div class="topnav-tabs">
+    <button class="topnav-tab on" onclick="go('dashboard',this)">Dashboard</button>
+    <button class="topnav-tab" onclick="go('started',this)">Get Started</button>
+    <button class="topnav-tab" onclick="go('guide',this)">User Guide</button>
+    <button class="topnav-tab" onclick="go('glossary',this)">Glossary</button>
+    <button class="topnav-tab" onclick="go('about',this)">About</button>
+  </div>
+  <div class="topnav-right">
+    <span class="dataset-badge" id="dsBadge">Demo: Normal day</span>
+  </div>
+</nav>
+
+<!-- CONTROL DRAWER -->
+<div class="drawer-wrap">
+<div class="drawer-box">
+<button class="drawer-toggle" id="drawerToggle" onclick="toggleDrawer()">Controls &amp; Data <span class="arrow">&#9660;</span></button>
+<div class="drawer-body" id="drawer">
+  <div class="drawer-grid">
+    <div class="field-group"><label>Volume change %</label><input type="number" id="vol-chg" value="0" step="1"></div>
+    <div class="field-group"><label>AHT change %</label><input type="number" id="aht-chg" value="0" step="1"></div>
+    <div class="field-group"><label>Shrinkage change %</label><input type="number" id="shrink-chg" value="0" step="1"></div>
+    <div style="display:flex;gap:8px;align-items:end">
+      <button class="btn-run" onclick="runScenario()">Run Scenario</button>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
+    <span style="font-size:.78rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text-dim)">Download sample:</span>
+    <button class="btn-sm btn-dl btn-dl-normal" onclick="downloadCSV('normal')">&#11015; Normal Day</button>
+    <button class="btn-sm btn-dl btn-dl-danger" onclick="downloadCSV('extreme')">&#11015; SLA Failure</button>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap">
+    <span style="font-size:.78rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text-dim)">Load sample:</span>
+    <button class="btn-sm btn-load" onclick="loadSample('normal')">Normal Day</button>
+    <button class="btn-sm btn-load btn-load-danger" onclick="loadSample('extreme')">Extreme SLA Failure</button>
+    <span style="font-size:.72rem;color:var(--text-dim);margin-left:4px">or</span>
+    <div class="upload-zone" style="min-width:180px;flex:0">
+      <input type="file" accept=".csv" id="csvUpload" onchange="handleUpload(event)">
+      <div class="uz-label" style="padding:7px 12px;font-size:.82rem"><span class="uz-icon">&#128194;</span> Upload CSV</div>
+    </div>
+  </div>
+  <div id="uploadAlerts" style="margin-top:8px"></div>
+</div>
+</div>
+</div><!-- /drawer-wrap -->
+
+<!-- MAIN -->
+<div class="main">
+
+<!-- HERO -->
+<div class="hero">
+  <h1>RTA Simulator</h1>
+  <p style="font-size:.82rem;color:var(--text-dim);margin-top:4px">by Sathesh Kumar</p>
+  <p>Detect staffing gaps before your SLA breaks&mdash;interval by interval, entirely in your browser. No server, no login, no data leaves your machine.</p>
+  <div class="hero-chips">
+    <span class="chip chip-teal">Live what-if</span>
+    <span class="chip chip-pink">SLA risk lens</span>
+    <span class="chip chip-purple">Export-ready CSV</span>
+  </div>
+</div>
+
+<!-- PAGE: Dashboard -->
+<div class="page on" id="page-dashboard"></div>
+
+<!-- PAGE: Get Started -->
+<div class="page" id="page-started">
+  <h2>What is this app for?</h2>
+  <p><strong>WFM SLA Lab</strong> is a lightweight staffing vs. workload simulator for contact-center and operations analysts. Upload interval-level forecast, handle time, headcount, and shrinkage&mdash;the app shows where required capacity and available capacity diverge, how tight occupancy might get, and a simple SLA risk readout.</p>
+  <h3>Who benefits?</h3>
+  <div class="guide-grid">
+    <div class="guide-tile"><h4>WFM &amp; Planning</h4><p>Sanity-check schedules against forecast in minutes; prep for intraday or weekly reviews.</p></div>
+    <div class="guide-tile"><h4>Ops Leaders</h4><p>See the "so what" in plain language: peak risk interval, drivers, and action plan.</p></div>
+    <div class="guide-tile"><h4>Enablement &amp; Demos</h4><p>Teach staffing math and SLA risk without touching production systems.</p></div>
+  </div>
+  <h3>Three steps</h3>
+  <div class="step-row">
+    <div class="step"><div class="sn">1</div><div class="st">Load data</div><div class="sd">Upload CSV or use the built-in demo.</div></div>
+    <div class="step"><div class="sn">2</div><div class="st">Tune scenarios</div><div class="sd">Adjust volume, AHT, shrinkage via the controls drawer.</div></div>
+    <div class="step"><div class="sn">3</div><div class="st">Decide &amp; export</div><div class="sd">Read charts, executive summary; download CSV.</div></div>
+  </div>
+</div>
+
+<!-- PAGE: Guide -->
+<div class="page" id="page-guide">
+  <h2>User Guide</h2>
+  <details open><summary>1 &middot; Prepare your CSV</summary><p>Each row = one interval. Required columns: <span class="mono">Interval, Forecast_Volume, AHT, Staff, Shrinkage</span>. Shrinkage as decimal (0.15) or whole number (15).</p></details>
+  <details><summary>2 &middot; Load data</summary><p>Use the controls drawer to upload your file, or download a template. Without an upload the built-in normal demo runs.</p></details>
+  <details><summary>3 &middot; What-if simulator</summary><p>Enter percent changes for volume, AHT, or shrinkage. Charts and tables update instantly. Not a forecast engine&mdash;applies row-wise % to your baseline.</p></details>
+  <details><summary>4 &middot; Read the Dashboard</summary><p>KPI strip, executive summary, data analysis, four charts (volume vs staff, gap bars, risk heatmap, occupancy), full table, and CSV exports.</p></details>
+  <details><summary>5 &middot; Export</summary><p>Download processed data or recommendations as CSV for Excel, Sheets, or BI tools.</p></details>
+  <h3>FAQ</h3>
+  <details><summary>Does this replace my WFM platform?</summary><p>No. It's a sidecar for quick analysis and stakeholder storytelling.</p></details>
+  <details><summary>Does my data leave my machine?</summary><p>No. Everything runs in-browser. Zero network calls for processing.</p></details>
+  <details><summary>Why 1800 for Required FTE?</summary><p>It's the workload index denominator configured for this tool. Align with your internal WFM standards.</p></details>
+</div>
+
+<!-- PAGE: Glossary -->
+<div class="page" id="page-glossary">
+  <h2>Glossary</h2>
+  <div class="field-group" style="max-width:400px;margin-bottom:16px"><label>Search</label><input type="text" id="glossarySearch" placeholder="e.g. shrinkage, SLA, FTE..." oninput="renderGlossary()"></div>
+  <div id="glossaryList"></div>
+</div>
+
+<!-- PAGE: About -->
+<div class="page" id="page-about">
+  <h2>About RTA Simulator</h2>
+  <p>A dark-themed analyst workspace: clear KPIs and charts that answer "where are we tight?" without a database or login.</p>
+  <p><strong>Purpose:</strong> make interval staffing, occupancy, and simple SLA risk signals understandable in one screen.</p>
+  <p><strong>Does not do:</strong> skill-based routing, Erlang math, real-time adherence, or historical SLA backtesting.</p>
+  <hr style="border:none;border-top:1px solid var(--border);margin:18px 0">
+  <h3>Author</h3>
+  <p><strong>Name:</strong> Sathesh Kumar</p>
+  <p><strong>Email:</strong> <a href="mailto:sathesh26@gmail.com" style="color:var(--teal-light)">sathesh26@gmail.com</a></p>
+  <p><strong>LinkedIn:</strong> <a href="https://www.linkedin.com/in/mastermind00181" target="_blank" style="color:var(--teal-light)">linkedin.com/in/mastermind00181</a></p>
+  <hr style="border:none;border-top:1px solid var(--border);margin:18px 0">
+  <h3>Tech</h3>
+  <p>HTML + vanilla JavaScript + Plotly.js + PapaParse. No build step. Hosted on GitHub Pages.</p>
+  <p><strong>Privacy:</strong> zero login; all processing in-browser.</p>
+</div>
+
+</div><!-- /main -->
+
+<script>
+// ============================================================================
+// GLOSSARY
+// ============================================================================
+const GLOSSARY=[
+["Interval","A planning bucket (often 15 or 30 min). Each row = one interval. Charts and risk labels are shown per interval."],
+["Forecast volume","Expected contacts in that interval. Higher volume raises workload and required FTE."],
+["AHT (Average Handle Time)","Average seconds per contact. Longer AHT = fewer contacts per agent per hour = more staff needed."],
+["Staff","Headcount scheduled for the interval (before shrinkage). Single pool, no skill/queue model."],
+["Shrinkage","Share of paid time not available for contacts (breaks, meetings, absence, training). Decimal 0.18 or whole 18."],
+["Workload hours","Adjusted volume x adjusted AHT / 3600. Total handle hours in the interval."],
+["Required FTE","Adjusted volume x adjusted AHT / 1800. Relative staffing requirement index."],
+["Available FTE","Staff x (1 - adjusted shrinkage). Effective capacity after shrinkage."],
+["Staffing gap","Available FTE minus required FTE. Negative = short; positive = surplus."],
+["Occupancy %","Workload hours / available FTE x 100. High values signal SLA risk and burnout."],
+["SLA risk","Low / Medium / High per interval. High if occupancy >= 90% or gap < -2; Medium if >= 80% or gap < 0."],
+["What-if %","Percent change applied to your baseline for volume, AHT, or shrinkage."],
+["Adjusted fields","Baseline values after what-if percentages. All dashboard math uses these."],
+["Recommendation","Rule-based text (gap, occupancy, shrinkage). A conversation starter, not an automated decision."],
+];
+
+function renderGlossary(){
+  const q=(document.getElementById('glossarySearch').value||'').toLowerCase().trim();
+  let h='',c=0;
+  for(const[t,b]of GLOSSARY){
+    if(!q||t.toLowerCase().includes(q)||b.toLowerCase().includes(q)){
+      h+=`<details style="margin-bottom:6px"><summary>${t}</summary><p>${b}</p></details>`;c++;}
+  }
+  document.getElementById('glossaryList').innerHTML=c?h+`<p style="font-size:.8rem;color:var(--text-dim);margin-top:8px">${c} term(s) shown.</p>`:'<p style="color:var(--amber)">No matches.</p>';
+}
+renderGlossary();
+
+// ============================================================================
+// NAVIGATION
+// ============================================================================
+function go(id,el){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.topnav-tab').forEach(b=>b.classList.remove('on'));
+  document.getElementById('page-'+id).classList.add('on');
+  el.classList.add('on');
+}
+function toggleDrawer(){
+  const d=document.getElementById('drawer'),t=document.getElementById('drawerToggle');
+  d.classList.toggle('open');t.classList.toggle('open');
+}
+// Open drawer by default
+document.getElementById('drawer').classList.add('open');
+document.getElementById('drawerToggle').classList.add('open');
+
+// ============================================================================
+// MATH
+// ============================================================================
+function halfHourIntervals(s,e){const o=[];let h=s,m=0;while(h<e||(h===e&&m===0)){o.push(String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'));m+=30;if(m>=60){m=0;h++;}}return o;}
+function clip(v,a,b){return Math.max(a,Math.min(b,v))}
+function sRng(seed){let s=seed;return()=>{s=Math.sin(s)*10000;return s-Math.floor(s)}}
+
+function buildNormalSample(){
+  const iv=halfHourIntervals(8,18),n=iv.length,r1=sRng(42),r2=sRng(43);
+  const v=[],a=[],s=[],sh=[];
+  for(let i=0;i<n;i++){const t=i/(n-1);
+    v.push(+clip(45+t*75+r1()*10-5,25,140).toFixed(1));
+    a.push(+clip(200+15*Math.sin(t*3),175,260).toFixed(0));
+    s.push(+(v[i]*.022+8+(r2()*1.6-.8)).toFixed(1));
+    sh.push(+clip(.12+.04*Math.sin(t*2),.10,.22).toFixed(3));
+  }
+  return iv.map((x,i)=>({Interval:x,Forecast_Volume:v[i],AHT:a[i],Staff:s[i],Shrinkage:sh[i]}));
+}
+
+function buildExtremeSample(){
+  const iv=halfHourIntervals(8,18),n=iv.length,r=sRng(7);
+  const v=[],a=[],s=[],sh=[];
+  for(let i=0;i<n;i++){
+    let vol=55+r()*8-4;if(iv[i]>='10:00'&&iv[i]<='12:00')vol*=2.45;v.push(+vol.toFixed(1));
+    let ah=210+i*(110/(n-1))+r()*16-8;
+    if(['10:30','11:00','11:30','12:00'].includes(iv[i]))ah=Math.max(ah,380+r()*30-15);
+    if(['11:30','12:00'].includes(iv[i]))ah=Math.min(450,Math.max(ah,410));
+    a.push(+clip(ah,195,430).toFixed(0));
+    sh.push(+clip(.18+i*(.28/(n-1))+r()*.04-.02,.15,.48).toFixed(3));
+    s.push(+(clip(14+r()*1-.5,9,15.5)*.72).toFixed(1));
+  }
+  return iv.map((x,i)=>({Interval:x,Forecast_Volume:v[i],AHT:a[i],Staff:s[i],Shrinkage:sh[i]}));
+}
+
+function normalizeShrinkage(s){return s>1?s/100:s}
+
+function validateAndClean(df){
+  const w=[];
+  const d=df.map(row=>{
+    const r={};for(const c of['Interval','Forecast_Volume','AHT','Staff','Shrinkage'])r[c]=row[c]!==undefined?row[c]:'';
+    r.Forecast_Volume=parseFloat(r.Forecast_Volume)||0;
+    r.AHT=parseFloat(r.AHT)||200;r.Staff=parseFloat(r.Staff)||0;
+    r.Shrinkage=clip(normalizeShrinkage(parseFloat(r.Shrinkage)||.15),0,.95);
+    r.Forecast_Volume=Math.max(0,r.Forecast_Volume);r.AHT=Math.max(1,r.AHT);r.Staff=Math.max(0,r.Staff);
+    r.Interval=String(r.Interval).trim();return r;
+  });
+  return{data:d,warnings:w};
+}
+
+function applyWhatIf(d,vP,aP,sP){
+  return d.map(row=>{
+    const aV=row.Forecast_Volume*(1+vP/100),aA=row.AHT*(1+aP/100);
+    let aS=clip(row.Shrinkage*(1+sP/100),0,.95);
+    const wl=aV*aA/3600,rF=aV*aA/1800,aF=row.Staff*(1-aS),gap=aF-rF;
+    const occ=aF>0?wl/aF:null,oP=occ!==null?occ*100:null;
+    let risk='Low';if((oP!==null&&oP>=90)||gap<-2)risk='High';else if((oP!==null&&oP>=80)||gap<0)risk='Medium';
+    return{...row,Adjusted_Volume:+aV.toFixed(1),Adjusted_AHT:+aA.toFixed(0),Adjusted_Shrinkage:+aS.toFixed(3),Workload_Hours:+wl.toFixed(3),Required_FTE:+rF.toFixed(3),Available_FTE:+aF.toFixed(3),Gap:+gap.toFixed(3),Occupancy:occ,Occupancy_Percent:oP!==null?+oP.toFixed(1):null,SLA_Risk:risk,Risk_Score:risk==='High'?3:risk==='Medium'?2:1};
+  });
+}
+
+function buildRecommendations(proc){
+  return proc.map(row=>{
+    const p=[];
+    if(row.Gap<-2)p.push(`Add ${Math.ceil(-row.Gap)} FTE during this interval.`);
+    if(row.Occupancy_Percent!==null&&row.Occupancy_Percent>=90)p.push('Critical occupancy risk. Reduce AHT, add staff, or control volume.');
+    if(row.Adjusted_Shrinkage>=.40)p.push('High shrinkage detected. Review absenteeism, breaks, meetings, or adherence.');
+    if(row.Gap>3)p.push('Possible overstaffing. Consider reallocating FTE.');
+    if(!p.length)p.push(row.SLA_Risk==='Low'?'Safe':'Within tolerance. Monitor trends.');
+    return{...row,Recommendation:p.join(' ')};
+  });
+}
+
+function executiveSummary(proc){
+  let pi=0,ps=0;proc.forEach((r,i)=>{if(r.Risk_Score>ps){ps=r.Risk_Score;pi=i;}});
+  const hN=proc.filter(r=>r.SLA_Risk==='High').length;
+  const dr=[];
+  if(hN){const sub=proc.filter(r=>r.SLA_Risk==='High');
+    if(sub.some(r=>r.Occupancy_Percent>=90))dr.push('occupancy at or above 90%');
+    if(sub.some(r=>r.Gap<-2))dr.push('staffing gap below \u22122 FTE');
+    if(sub.some(r=>r.Adjusted_Shrinkage>=.40))dr.push('elevated shrinkage (\u226540%)');
+  }
+  const md=dr.length?dr.join('; '):'volume, handle time, shrinkage, and headcount alignment';
+  const ac=[];
+  if(hN){ac.push('Prioritize interval-level staffing for all High-risk periods.');ac.push('Run a shrinkage diagnostic where shrinkage exceeds policy.');ac.push('Triage workflow deflection, AHT coaching, and intraday contingency staff.');}
+  else{ac.push('Maintain monitoring; use what-if scenarios ahead of campaigns or events.');}
+  return{peakInterval:proc[pi].Interval,peakRisk:proc[pi].SLA_Risk,highIntervals:hN,mainDriver:md,actions:ac};
+}
+
+// ============================================================================
+// CHARTS (new teal palette)
+// ============================================================================
+const CF="'Space Grotesk','Segoe UI',system-ui,sans-serif";
+function mkLayout(opts={}){
+  const b={template:'plotly_dark',paper_bgcolor:'rgba(6,11,24,0)',plot_bgcolor:'rgba(11,18,38,.6)',font:{size:12,color:'#94a3b8',family:CF},
+    margin:{l:52,r:44,t:48,b:opts.bm||(opts.lb?96:72)},
+    legend:{bgcolor:'rgba(11,18,38,.8)',bordercolor:'rgba(56,189,248,.12)',borderwidth:1,font:{size:11,color:'#94a3b8',family:CF}},
+    hoverlabel:{bgcolor:'#0f1734',font_size:12,font_family:CF,bordercolor:'rgba(56,189,248,.25)',align:'left'}
+  };
+  if(opts.h)b.height=opts.h;
+  if(opts.lb){b.legend.orientation='h';b.legend.yanchor='top';b.legend.y=-.26;b.legend.xanchor='center';b.legend.x=.5;}
+  else{b.legend.orientation='v';b.legend.yanchor='top';b.legend.y=.98;b.legend.xanchor='right';b.legend.x=.99;}
+  return b;
+}
+const AX={gridcolor:'rgba(56,189,248,.08)',zerolinecolor:'rgba(56,189,248,.2)',zerolinewidth:1,tickfont:{size:11,color:'#64748b',family:CF},title_font:{size:11,color:'#64748b',family:CF},showline:false};
+
+// ============================================================================
+// RENDER DASHBOARD
+// ============================================================================
+let currentData=null;
+
+function renderDashboard(proc){
+  currentData=proc;const n=proc.length;
+  const tR=proc.reduce((s,r)=>s+r.Required_FTE,0);
+  const tA=proc.reduce((s,r)=>s+r.Available_FTE,0);
+  const nG=proc.reduce((s,r)=>s+r.Gap,0);
+  const vO=proc.filter(r=>r.Occupancy_Percent!==null);
+  const aO=vO.length?vO.reduce((s,r)=>s+r.Occupancy_Percent,0)/vO.length:0;
+  const hN=proc.filter(r=>r.SLA_Risk==='High').length;
+  const mN=proc.filter(r=>r.SLA_Risk==='Medium').length;
+  const lN=proc.filter(r=>r.SLA_Risk==='Low').length;
+  let pi=0,ps=0;proc.forEach((r,i)=>{if(r.Risk_Score>ps){ps=r.Risk_Score;pi=i;}});
+  const pIv=proc[pi].Interval,aH=hN>0||nG<-5;
+
+  const kc=(l,v,cls='')=>`<div class="kpi ${cls}"><div class="kpi-label">${l}</div><div class="kpi-val">${v}</div></div>`;
+
+  let h=`<div class="kpi-grid">
+    ${kc('Required FTE',tR.toFixed(1))}
+    ${kc('Available FTE',tA.toFixed(1))}
+    ${kc('Net Gap',(nG>=0?'+':'')+nG.toFixed(1),nG<-0.5?'kpi-bad':nG>=0?'kpi-good':'kpi-default')}
+    ${kc('Avg Occupancy',aO.toFixed(1)+'%',aO>=85?'kpi-bad':aO>=70?'kpi-warn':'kpi-good')}
+    ${kc('High Risk',String(hN),hN?'kpi-bad':'kpi-good')}
+    ${kc('Peak Risk',pIv,aH?'kpi-bad':'kpi-default')}
+  </div>`;
+
+  // Risk mix pills
+  h+=`<div class="risk-mix">
+    <div class="risk-pill rp-low"><span class="rp-dot"></span>${lN} Low (${n?(100*lN/n).toFixed(0):0}%)</div>
+    <div class="risk-pill rp-med"><span class="rp-dot"></span>${mN} Medium (${n?(100*mN/n).toFixed(0):0}%)</div>
+    <div class="risk-pill rp-high"><span class="rp-dot"></span>${hN} High (${n?(100*hN/n).toFixed(0):0}%)</div>
+  </div>`;
+
+  // Exec summary
+  const sm=executiveSummary(proc);
+  h+=`<div class="exec-card"><h3>&#9888; Executive Summary</h3>
+    <p><strong>Peak risk interval:</strong> ${sm.peakInterval} (${sm.peakRisk})</p>
+    <p><strong>Main driver:</strong> ${sm.mainDriver}</p>
+    <p><strong>Actions:</strong></p>
+    <ul>${sm.actions.map(a=>'<li>'+a+'</li>').join('')}</ul>
+  </div>`;
+
+  // Data analysis
+  h+=renderDataAnalysis(proc);
+
+  // Charts
+  h+=`<div class="panel-head"><span class="panel-title">Operational Charts</span><span class="panel-subtitle">Hover for precise values</span></div>
+  <div class="chart-grid">
+    <div class="chart-card"><h4>Volume vs Staff</h4><div class="cc-sub">Dual-axis overlay across intervals</div><div id="ch1"></div></div>
+    <div class="chart-card"><h4>Staffing Gap</h4><div class="cc-sub">Red = deficit, Green = surplus</div><div id="ch2"></div></div>
+    <div class="chart-card"><h4>SLA Risk Heatmap</h4><div class="cc-sub">Intensity = risk score 1&ndash;3</div><div id="ch3"></div></div>
+    <div class="chart-card"><h4>Occupancy Profile</h4><div class="cc-sub">Dashed = planning guardrails</div><div id="ch4"></div></div>
+  </div>`;
+
+  // Table
+  const dc=['Interval','Adjusted_Volume','Adjusted_AHT','Adjusted_Shrinkage','Staff','Required_FTE','Available_FTE','Gap','Occupancy_Percent','SLA_Risk','Recommendation'];
+  h+=`<div class="panel"><div class="panel-head"><span class="panel-title">Processed Intervals</span></div>
+  <div class="tbl-wrap"><table><thead><tr>${dc.map(c=>'<th>'+c.replace(/_/g,' ')+'</th>').join('')}</tr></thead><tbody>`;
+  proc.forEach(r=>{h+='<tr>';dc.forEach(c=>{
+    let v=r[c];
+    if(c==='Occupancy_Percent')v=v!==null?v.toFixed(1)+'%':'\u2014';
+    else if(c==='Adjusted_Volume')v=v.toFixed(1);
+    else if(c==='Adjusted_AHT')v=v.toFixed(0);
+    else if(c==='Adjusted_Shrinkage')v=(v*100).toFixed(1)+'%';
+    else if(c==='Staff')v=v.toFixed(1);
+    else if(c==='Required_FTE'||c==='Available_FTE'||c==='Gap')v=parseFloat(v).toFixed(2);
+    let cl='';if(c==='SLA_Risk')cl=' class="'+(v==='High'?'td-hi':v==='Medium'?'td-md':'td-lo')+'"';
+    if(c==='Gap'&&parseFloat(v)<0)cl=' class="td-hi"';
+    h+=`<td${cl}>${v}</td>`;
+  });h+='</tr>';});
+  h+=`</tbody></table></div></div>`;
+
+  // Exports
+  h+=`<div class="panel"><div class="panel-head"><span class="panel-title">Export</span></div>
+  <div class="export-bar">
+    <button class="btn-sm" onclick="downloadProcessed()" style="border-color:var(--teal);color:var(--teal-light)">&#11015; Processed Data (CSV)</button>
+    <button class="btn-sm" onclick="downloadRecommendations()" style="border-color:var(--teal);color:var(--teal-light)">&#11015; Recommendations (CSV)</button>
+  </div></div>`;
+
+  document.getElementById('page-dashboard').innerHTML=h;
+  requestAnimationFrame(()=>{ch1(proc);ch2(proc);ch3(proc);ch4(proc);});
+}
+
+function ch1(p){
+  const t=[
+    {x:p.map(r=>r.Interval),y:p.map(r=>r.Adjusted_Volume),name:'Volume',type:'scatter',mode:'lines+markers',line:{color:'#22d3ee',width:2.5,shape:'spline'},marker:{size:7},yaxis:'y',hovertemplate:'<b>%{x}</b><br>Vol: %{y:,.1f}<extra></extra>'},
+    {x:p.map(r=>r.Interval),y:p.map(r=>r.Staff),name:'Staff',type:'scatter',mode:'lines+markers',line:{color:'#a855f7',width:2,dash:'dot',shape:'spline'},marker:{size:6},yaxis:'y2',hovertemplate:'<b>%{x}</b><br>Staff: %{y:.1f}<extra></extra>'}
+  ];
+  Plotly.newPlot('ch1',t,{...mkLayout({h:380,bm:88,lb:true}),hovermode:'x unified',xaxis:{...AX,tickangle:-40,automargin:true},yaxis:{...AX,title:'Volume',rangemode:'tozero',automargin:true},yaxis2:{...AX,title:'Staff',overlaying:'y',side:'right',rangemode:'tozero',automargin:true}},{responsive:true,displayModeBar:false});
+}
+function ch2(p){
+  const g=p.map(r=>r.Gap),c=g.map(v=>v<0?'#ef4444':'#10b981'),rk=p.map(r=>r.SLA_Risk);
+  Plotly.newPlot('ch2',[{x:p.map(r=>r.Interval),y:g,type:'bar',marker:{color:c,opacity:.85},customdata:rk,hovertemplate:'<b>%{x}</b><br>Gap: %{y:.2f}<br>Risk: %{customdata}<extra></extra>'}],
+    {...mkLayout({h:380,bm:82}),showlegend:false,xaxis:{...AX,tickangle:-40,automargin:true},yaxis:{...AX,title:'Gap (FTE)',zeroline:true,zerolinewidth:1,automargin:true},
+      shapes:[{type:'line',y0:0,y1:0,x0:0,x1:1,xref:'paper',line:{color:'rgba(226,232,240,.3)',width:1}},{type:'line',y0:-2,y1:-2,x0:0,x1:1,xref:'paper',line:{color:'#ef4444',width:1,dash:'dash'}}],
+      annotations:[{x:1,y:0,xref:'paper',text:'Balance',showarrow:false,font:{size:10,color:'#64748b'},xanchor:'right'},{x:1,y:-2,xref:'paper',text:'High risk (\u22122)',showarrow:false,font:{size:10,color:'#ef4444'},xanchor:'right',yanchor:'top'}]
+    },{responsive:true,displayModeBar:false});
+}
+function ch3(p){
+  const z=[p.map(r=>r.Risk_Score)],cu=[p.map(r=>r.SLA_Risk)];
+  Plotly.newPlot('ch3',[{z,x:p.map(r=>r.Interval),y:['Risk'],type:'heatmap',xgap:3,ygap:3,colorscale:[[0,'#064e3b'],[.35,'#10b981'],[.5,'#f59e0b'],[.75,'#ef4444'],[1,'#991b1b']],zmin:1,zmax:3,customdata:cu,colorbar:{tickvals:[1,2,3],ticktext:['Low','Med','High'],tickfont:{size:10},len:.5,thickness:12},hovertemplate:'<b>%{x}</b><br>Risk: %{customdata}<extra></extra>'}],
+    {...mkLayout({h:300,bm:82}),yaxis:{showticklabels:false},xaxis:{...AX,tickangle:-40,automargin:true}},{responsive:true,displayModeBar:false});
+}
+function ch4(p){
+  const oc=p.map(r=>r.Occupancy_Percent);
+  const maxY=Math.min(130,Math.max(100,...oc.filter(v=>v!==null).map(v=>v*1.12)));
+  Plotly.newPlot('ch4',[{x:p.map(r=>r.Interval),y:oc,type:'scatter',mode:'lines+markers',name:'Occupancy',line:{color:'#ec4899',width:2.5,shape:'spline'},marker:{size:7,color:'#f9a8d4',line:{width:1.5,color:'#be185d'}},fill:'tozeroy',fillcolor:'rgba(236,72,153,.07)',connectgaps:false,hovertemplate:'<b>%{x}</b><br>Occ: %{y:.1f}%<extra></extra>'}],
+    {...mkLayout({h:300,bm:82}),xaxis:{...AX,tickangle:-40,automargin:true},yaxis:{...AX,title:'%',ticksuffix:'%',rangemode:'tozero',range:[0,maxY],automargin:true},
+      shapes:[{type:'line',y0:85,y1:85,x0:0,x1:1,xref:'paper',line:{color:'#a855f7',width:1.5,dash:'dash'}},{type:'line',y0:90,y1:90,x0:0,x1:1,xref:'paper',line:{color:'#ef4444',width:1.5,dash:'dot'}}],
+      annotations:[{x:1,y:85,xref:'paper',text:'85%',showarrow:false,font:{size:10,color:'#a855f7'},xanchor:'right'},{x:1,y:90,xref:'paper',text:'90%',showarrow:false,font:{size:10,color:'#ef4444'},xanchor:'right',yanchor:'bottom'}]
+    },{responsive:true,displayModeBar:false});
+}
+
+// ============================================================================
+// DATA ANALYSIS
+// ============================================================================
+function renderDataAnalysis(p){
+  const n=p.length,twl=p.reduce((s,r)=>s+r.Workload_Hours,0);
+  const neg=n?(p.filter(r=>r.Gap<0).length/n*100):0;
+  const sM=n?p.reduce((s,r)=>s+r.Adjusted_Shrinkage,0)/n:0;
+
+  let h=`<div class="panel panel-glow"><div class="panel-head"><span class="panel-title">Data Analysis</span><span class="panel-subtitle">Descriptive profile of adjusted intervals</span></div>
+  <div class="stat-grid">
+    <div class="stat-box"><div class="sv">${n}</div><div class="sl">Intervals</div></div>
+    <div class="stat-box"><div class="sv">${twl.toFixed(1)}</div><div class="sl">Workload Hrs</div></div>
+    <div class="stat-box"><div class="sv">${neg.toFixed(0)}%</div><div class="sl">Underwater</div></div>
+    <div class="stat-box"><div class="sv">${(sM*100).toFixed(1)}%</div><div class="sl">Avg Shrinkage</div></div>
+  </div>`;
+
+  // Stats table
+  const cols=['Adjusted_Volume','Adjusted_AHT','Workload_Hours','Required_FTE','Available_FTE','Gap','Occupancy_Percent'];
+  h+=`<div class="mini-tbl"><table><thead><tr><th>Metric</th><th>Mean</th><th>Std</th><th>Min</th><th>P50</th><th>Max</th></tr></thead><tbody>`;
+  cols.forEach(c=>{
+    const v=p.map(r=>r[c]).filter(v=>v!==null&&!isNaN(v));if(!v.length)return;
+    const m=v.reduce((a,b)=>a+b,0)/v.length;
+    const sd=Math.sqrt(v.reduce((s,x)=>s+(x-m)**2,0)/v.length);
+    const s=[...v].sort((a,b)=>a-b);
+    h+=`<tr><td>${c.replace(/_/g,' ')}</td><td>${m.toFixed(2)}</td><td>${sd.toFixed(2)}</td><td>${s[0].toFixed(2)}</td><td>${s[Math.floor(s.length/2)].toFixed(2)}</td><td>${s[s.length-1].toFixed(2)}</td></tr>`;
+  });
+  h+=`</tbody></table></div>`;
+
+  // Worst intervals
+  if(n){
+    const w=[...p].sort((a,b)=>a.Gap-b.Gap).slice(0,5);
+    const to=[...p].filter(r=>r.Occupancy_Percent!==null).sort((a,b)=>b.Occupancy_Percent-a.Occupancy_Percent).slice(0,5);
+    h+=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
+    <div class="mini-tbl"><table><thead><tr><th>Interval</th><th>Gap</th><th>Occ%</th><th>Risk</th></tr></thead><tbody>`;
+    w.forEach(r=>{h+=`<tr><td>${r.Interval}</td><td class="td-hi">${r.Gap.toFixed(2)}</td><td>${r.Occupancy_Percent!==null?r.Occupancy_Percent.toFixed(1)+'%':'\u2014'}</td><td class="${r.SLA_Risk==='High'?'td-hi':r.SLA_Risk==='Medium'?'td-md':'td-lo'}">${r.SLA_Risk}</td></tr>`;});
+    h+=`</tbody></table></div>
+    <div class="mini-tbl"><table><thead><tr><th>Interval</th><th>Occ%</th><th>Gap</th><th>Risk</th></tr></thead><tbody>`;
+    to.forEach(r=>{h+=`<tr><td>${r.Interval}</td><td>${r.Occupancy_Percent.toFixed(1)}%</td><td>${r.Gap.toFixed(2)}</td><td class="${r.SLA_Risk==='High'?'td-hi':r.SLA_Risk==='Medium'?'td-md':'td-lo'}">${r.SLA_Risk}</td></tr>`;});
+    h+=`</tbody></table></div></div>`;
+  }
+
+  // Correlations
+  function pr(a,b){const ps=a.map((v,i)=>[v,b[i]]).filter(p=>p[0]!==null&&p[1]!==null&&!isNaN(p[0])&&!isNaN(p[1]));if(ps.length<3)return NaN;const n=ps.length,sx=ps.reduce((s,p)=>s+p[0],0),sy=ps.reduce((s,p)=>s+p[1],0),sxy=ps.reduce((s,p)=>s+p[0]*p[1],0),sx2=ps.reduce((s,p)=>s+p[0]**2,0),sy2=ps.reduce((s,p)=>s+p[1]**2,0);const d=Math.sqrt((n*sx2-sx**2)*(n*sy2-sy**2));return d?(n*sxy-sx*sy)/d:NaN;}
+  function fmtR(v){return isNaN(v)?'\u2014':(v>=0?'+':'')+v.toFixed(2);}
+  const rVG=pr(p.map(r=>r.Adjusted_Volume),p.map(r=>r.Gap));
+  const rVO=pr(p.map(r=>r.Adjusted_Volume),p.map(r=>r.Occupancy_Percent));
+  const rGO=pr(p.map(r=>r.Gap),p.map(r=>r.Occupancy_Percent));
+  h+=`<div class="stat-grid" style="margin-top:14px">
+    <div class="stat-box"><div class="sv">${fmtR(rVG)}</div><div class="sl">Vol &harr; Gap</div></div>
+    <div class="stat-box"><div class="sv">${fmtR(rVO)}</div><div class="sl">Vol &harr; Occ%</div></div>
+    <div class="stat-box"><div class="sv">${fmtR(rGO)}</div><div class="sl">Gap &harr; Occ%</div></div>
+  </div>`;
+
+  // Notes
+  const uw=n?(p.filter(r=>r.Gap<0).length/n*100):0;
+  const sev=n?(p.filter(r=>r.Gap<-2).length/n*100):0;
+  const dO=p.filter(r=>r.Gap<0).reduce((s,r)=>s+r.Gap,0);
+  const nGap=p.reduce((s,r)=>s+r.Gap,0);
+  h+=`<ul class="insight-bullets">
+    <li><strong>Coverage:</strong> ${n} intervals. Gap &lt; 0 in <strong>${uw.toFixed(0)}%</strong> of the day.</li>`;
+  if(sev>0)h+=`<li><strong>Severity:</strong> <strong>${sev.toFixed(0)}%</strong> below the &minus;2 FTE threshold.</li>`;
+  if(!isNaN(rVG)&&Math.abs(rVG)>.35)h+=`<li><strong>Volume vs gap:</strong> r = ${fmtR(rVG)} &mdash; ${rVG<0?'busier intervals align with deeper shortfalls':'higher volume aligns with healthier gaps'}.</li>`;
+  if(p.some(r=>r.Adjusted_Shrinkage>=.40))h+=`<li><strong>Shrinkage alert:</strong> at least one interval at &ge;40%.</li>`;
+  if(dO<0)h+=`<li><strong>Shortfall:</strong> negative-gap sum = <strong>${dO.toFixed(1)}</strong>; net = <strong>${nGap>=0?'+':''}${nGap.toFixed(1)}</strong>.</li>`;
+  h+=`</ul></div>`;
+  return h;
+}
+
+// ============================================================================
+// EXPORT
+// ============================================================================
+function dfToCSV(data,cols){
+  return cols.join(',')+'\n'+data.map(r=>cols.map(c=>{let v=r[c];return typeof v==='string'&&v.includes(',')?'"'+v+'"':v;}).join(',')).join('\n');
+}
+function downloadProcessed(){if(!currentData)return;const b=new Blob([dfToCSV(currentData,['Interval','Adjusted_Volume','Adjusted_AHT','Adjusted_Shrinkage','Staff','Required_FTE','Available_FTE','Gap','Occupancy_Percent','SLA_Risk','Recommendation'])],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='wfm_processed.csv';a.click();}
+function downloadRecommendations(){if(!currentData)return;const b=new Blob([dfToCSV(currentData,['Interval','SLA_Risk','Gap','Occupancy_Percent','Recommendation'])],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='wfm_recommendations.csv';a.click();}
+function downloadCSV(type){const d=type==='normal'?buildNormalSample():buildExtremeSample();const b=new Blob([dfToCSV(d,['Interval','Forecast_Volume','AHT','Staff','Shrinkage'])],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=type==='normal'?'wfm_normal_sample.csv':'wfm_extreme_sla.csv';a.click();}
+
+// ============================================================================
+// UPLOAD
+// ============================================================================
+let uploadedData=null;
+function handleUpload(e){
+  const f=e.target.files[0];if(!f)return;
+  Papa.parse(f,{header:true,skipEmptyLines:true,complete:function(res){
+    try{const cl=validateAndClean(res.data);uploadedData=cl.data;
+      document.getElementById('dsBadge').textContent=f.name;
+      document.getElementById('uploadAlerts').innerHTML=cl.warnings.length?cl.warnings.map(w=>'<div class="alert-toast at-warn">'+w+'</div>').join(''):'<div class="alert-toast at-ok">Loaded '+cl.data.length+' intervals.</div>';
+      highlightLoadBtn(null);
+    }catch(err){document.getElementById('uploadAlerts').innerHTML='<div class="alert-toast at-err">'+err.message+'</div>';}
+  }});
+}
+
+function loadSample(type){
+  const data=type==='normal'?buildNormalSample():buildExtremeSample();
+  uploadedData=data;
+  const label=type==='normal'?'Normal Day (sample)':'Extreme SLA Failure (sample)';
+  document.getElementById('dsBadge').textContent=label;
+  document.getElementById('uploadAlerts').innerHTML='<div class="alert-toast at-ok">Loaded '+data.length+' intervals from '+label+'. Click Run Scenario.</div>';
+  highlightLoadBtn(type);
+}
+
+function highlightLoadBtn(type){
+  document.querySelectorAll('.btn-load').forEach(b=>b.classList.remove('active'));
+  if(type==='normal')document.querySelector('.btn-load').classList.add('active');
+  if(type==='extreme')document.querySelector('.btn-load-danger').classList.add('active');
+}
+
+// ============================================================================
+// RUN
+// ============================================================================
+function runScenario(){
+  const raw=uploadedData||buildNormalSample();
+  const v=parseFloat(document.getElementById('vol-chg').value)||0;
+  const a=parseFloat(document.getElementById('aht-chg').value)||0;
+  const s=parseFloat(document.getElementById('shrink-chg').value)||0;
+  let proc=applyWhatIf(raw,v,a,s);proc=buildRecommendations(proc);renderDashboard(proc);
+}
+// Empty state — no auto-load
+document.getElementById('page-dashboard').innerHTML=`
+  <div style="text-align:center;padding:80px 20px;opacity:.6">
+    <div style="font-size:3rem;margin-bottom:12px">&#128202;</div>
+    <div style="font-size:1.1rem;font-weight:600;color:var(--text-bright);margin-bottom:6px">No data loaded</div>
+    <div style="font-size:.9rem;color:var(--text-dim);max-width:400px;margin:0 auto">Open the <strong>Controls</strong> drawer above, load a sample dataset or upload your CSV, then click <strong>Run Scenario</strong>.</div>
+  </div>`;
+</script>
+</body>
+</html>
