@@ -295,7 +295,7 @@ details p{padding:0 16px 14px;color:var(--text-dim);line-height:1.6;font-size:.9
   <h3>FAQ</h3>
   <details><summary>Does this replace my WFM platform?</summary><p>No. It's a sidecar for quick analysis and stakeholder storytelling.</p></details>
   <details><summary>Does my data leave my machine?</summary><p>No. Everything runs in-browser. Zero network calls for processing.</p></details>
-  <details><summary>Why 1800 for Required FTE?</summary><p>It's the workload index denominator configured for this tool. Align with your internal WFM standards.</p></details>
+  <details><summary>Why 1800 for ?</summary><p>It's the workload index denominator configured for this tool. Align with your internal WFM standards.</p></details>
 </div>
 
 <!-- PAGE: Glossary -->
@@ -499,8 +499,8 @@ function renderDashboard(proc){
   const kc=(l,v,cls='')=>`<div class="kpi ${cls}"><div class="kpi-label">${l}</div><div class="kpi-val">${v}</div></div>`;
 
   let h=`<div class="kpi-grid">
-    ${kc('Required FTE',tR.toFixed(1))}
-    ${kc('Available FTE',tA.toFixed(1))}
+    ${kc('Required Hours',tR.toFixed(1))}
+    ${kc('Available Hours',tA.toFixed(1))}
     ${kc('Net Gap',(nG>=0?'+':'')+nG.toFixed(1),nG<-0.5?'kpi-bad':nG>=0?'kpi-good':'kpi-default')}
     ${kc('Avg Occupancy',aO.toFixed(1)+'%',aO>=85?'kpi-bad':aO>=70?'kpi-warn':'kpi-good')}
     ${kc('High Risk',String(hN),hN?'kpi-bad':'kpi-good')}
