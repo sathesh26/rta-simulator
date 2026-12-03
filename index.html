@@ -426,7 +426,7 @@ function applyWhatIf(d,vP,aP,sP){
   return d.map(row=>{
     const aV=row.Forecast_Volume*(1+vP/100),aA=row.AHT*(1+aP/100);
     let aS=clip(row.Shrinkage*(1+sP/100),0,.95);
-    const wl=aV*aA/3600,rF=aV*aA/1800,aF=row.Staff*(1-aS),gap=aF-rF;
+    const wl=aV*aA/1800,rF=aV*aA/1800,aF=row.Staff*(1-aS),gap=aF-rF;
     const occ=aF>0?wl/aF:null,oP=occ!==null?occ*100:null;
     let risk='Low';if((oP!==null&&oP>=90)||gap<-2)risk='High';else if((oP!==null&&oP>=80)||gap<0)risk='Medium';
     return{...row,Adjusted_Volume:+aV.toFixed(1),Adjusted_AHT:+aA.toFixed(0),Adjusted_Shrinkage:+aS.toFixed(3),Workload_Hours:+wl.toFixed(3),Required_FTE:+rF.toFixed(3),Available_FTE:+aF.toFixed(3),Gap:+gap.toFixed(3),Occupancy:occ,Occupancy_Percent:oP!==null?+oP.toFixed(1):null,SLA_Risk:risk,Risk_Score:risk==='High'?3:risk==='Medium'?2:1};
